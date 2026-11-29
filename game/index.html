@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — 2D Physics Sandbox</title>
+<style>
+  :root {
+    --wood: #a97c50;
+    --wood-dark: #8a6238;
+    --cream: #f7e8c9;
+    --ink: #3a2a12;
+    --accent: #e2574c;
+    --panel: #fbf3df;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2e2113; font-family: system-ui, -apple-system, sans-serif; color: var(--ink); }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  /* Top toolbar: every tool as a color-coded icon + labeled button, readable in screenshots. */
+  #toolbar {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    padding: 6px 10px;
+    background: linear-gradient(180deg, #b58656 0%, var(--wood) 60%, #996d42 100%);
+    border-bottom: 3px solid var(--wood-dark);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+  }
+  #brand {
+    font-family: Georgia, serif; font-weight: bold; font-size: 19px;
+    color: #fff8e6; margin-right: 4px; white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(40,22,5,0.55);
+  }
+  .tool-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 2px solid #6d4c26; background: linear-gradient(180deg, #fff8e7 0%, var(--cream) 100%);
+    color: var(--ink); border-radius: 7px; padding: 3px 7px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .tool-btn:hover { background: #fff9ec; border-color: #4f3518; }
+  .tool-btn.active {
+    background: linear-gradient(180deg, #ea695e 0%, var(--accent) 100%);
+    border-color: #8f2f26; color: #fff;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.3) inset, 0 1px 3px rgba(0,0,0,0.3);
+  }
+  .tool-btn.action-btn { background: linear-gradient(180deg, #f3e4c3 0%, #e5cfa2 100%); }
+  .tool-btn.action-btn:hover { background: #faefd6; }
+  .tool-btn .tool-icon { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; }
+  .tool-btn .tool-key {
+    display: inline-block; min-width: 15px; text-align: center;
+    background: rgba(0,0,0,0.14); border-radius: 4px; padding: 0 3px; font-size: 10px; font-weight: 700;
+  }
+  .tool-btn.active .tool-key { background: rgba(255,255,255,0.28); }
+  .toolbar-sep { width: 2px; height: 22px; background: rgba(45,25,8,0.32); margin: 0 2px; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  /* Left panel: pre-built scenes and challenges. */
+  #sidebar {
+    width: 210px; flex-shrink: 0; background: var(--panel);
+    border-right: 3px solid var(--wood-dark); padding: 12px; overflow-y: auto;
+  }
+  #sidebar h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 8px; color: #6d4c26; }
+  .scene-btn {
+    display: block; width: 100%; text-align: left; margin-bottom: 6px;
+    border: 2px solid #d8c49a; background: #fffaf0; border-radius: 8px;
+    padding: 6px 9px; cursor: pointer; color: var(--ink);
+  }
+  .scene-btn:hover { border-color: var(--wood); }
+  .scene-btn.active { border-color: var(--accent); background: #fdeee8; }
+  .scene-btn strong { display: block; font-size: 13.5px; }
+  .scene-btn span { display: block; font-size: 11.5px; color: #7a6748; margin-top: 1px; line-height: 1.3; }
+  #keys { margin-top: 8px; font-size: 11.5px; color: #7a6748; line-height: 1.48; }
+  #keys b { color: var(--ink); }
+  /* Canvas area. */
+  #stage { flex: 1; display: flex; align-items: center; justify-content: center; background: #2e2113; min-width: 0; padding: 10px; }
+  #game {
+    aspect-ratio: 16 / 9; max-width: 100%; max-height: 100%;
+    background: #f2d9a4; border: 3px solid #6d4c26; border-radius: 6px;
+    display: block; touch-action: none; cursor: crosshair;
+  }
+  /* Bottom status bar: part count, FPS, gravity, result messages. */
+  #statusbar {
+    display: flex; gap: 16px; align-items: center;
+    padding: 7px 14px; background: #241a0e; color: #f2d9a4; font-size: 13px;
+  }
+  #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #result { color: #ffd166; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hint { margin-left: auto; color: #cbb28a; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="toolbar" aria-label="Build toolbar"><span id="brand">Tumbleworks</span></header>
+  <div id="main">
+    <aside id="sidebar" aria-label="Scenes">
+      <h2>Scenes &amp; Challenges</h2>
+      <div id="scene-list"></div>
+      <div id="keys">
+        <b>Keys</b><br>
+        1–9 / 0 — tools<br>
+        Shift — snap to grid<br>
+        Space — pause<br>
+        G — cycle gravity<br>
+        R — reset scene<br>
+        C — clear all<br>
+        A / D — drive motors<br>
+        Delete — remove grabbed part
+      </div>
+    </aside>
+    <div id="stage">
+      <canvas id="game" aria-label="Tumbleworks physics sandbox: build structures with boxes, planks, balls, wheels, ropes and springs, then knock them down"></canvas>
+    </div>
+  </div>
+  <footer id="statusbar">
+    <span id="status" role="status">Loading…</span>
+    <span id="result" role="status"></span>
+    <span id="hint"></span>
+  </footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
